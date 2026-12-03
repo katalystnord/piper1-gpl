@@ -70,3 +70,18 @@ def test_vowel_clusters_without_terminator() -> None:
     assert phonemizer.phonemize("en-us", "my", vowel_clusters=EN_US_VOWEL_CLUSTERS) == [
         ["m", "ˈ", "aɪ"],
     ]
+
+
+def test_clause_that_is_not_a_sentence_end(monkeypatch) -> None:
+    """espeak-ng ends a clause at the dot of an abbreviation ("Mr.") but does not
+    mark it as a sentence end; its words must not run into the next clause's."""
+    from piper import espeakbridge
+
+    monkeypatch.setattr(
+        espeakbridge,
+        "get_phonemes",
+        lambda text: [("mˈɪstə", "", False), ("smˈɪθ kˈeɪm", ".", True)],
+    )
+    assert EspeakPhonemizer().phonemize("en-us", "Mr. Smith came.") == [
+        list("mˈɪstə smˈɪθ kˈeɪm."),
+    ]
