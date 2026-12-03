@@ -1,0 +1,23 @@
+#!/bin/bash
+# Build our Piper and install it into one or more Piper venvs.
+#
+# Branch katalyst of katalystnord/piper1-gpl is Piper 1.8.0 plus fixes we have sent upstream:
+#   OHF-Voice/piper1-gpl#411 (no new sentence after "kl.", "Dr."), and espeak-ng built from
+#   katalystnord/espeak-ng branch katalyst-piper: the espeak-ng commit 1.8.0 pins (724808c) plus
+#   espeak-ng PRs 2729 to 2733 (Swedish abbreviations, decimal komma, t.ex./bl.a., the
+#   abbreviation pause, 14.30 as a time). Version 1.8.0+katalyst.N says which build is installed.
+# When upstream has merged all of it, go back to stock Piper: uv pip install --python PY piper-tts
+# A voice that replaces espeak-ng-data/sv_dict (piper-voice-jenny install.sh) must be installed
+# again after this, since the wheel brings its own espeak-ng-data.
+#
+#   script/build_katalyst                      build dist/piper_tts-*.whl only
+#   script/build_katalyst VENV_PYTHON [...]    build, then install into each venv (dependencies untouched)
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")/.."
+PY_VERSION=${PY_VERSION:-3.12}
+rm -rf dist _skbuild
+CMAKE_BUILD_PARALLEL_LEVEL=${CMAKE_BUILD_PARALLEL_LEVEL:-6} nice uv build --wheel --python "$PY_VERSION" -o dist
+ls dist/*.whl
+for py in "$@"; do
+  uv pip install --python "$py" --no-deps --reinstall dist/piper_tts-*.whl
+done
