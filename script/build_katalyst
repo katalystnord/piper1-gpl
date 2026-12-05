@@ -5,7 +5,8 @@
 #   OHF-Voice/piper1-gpl#411 (no new sentence after "kl.", "Dr."), and espeak-ng built from
 #   katalystnord/espeak-ng branch katalyst-piper: the espeak-ng commit 1.8.0 pins (724808c) plus
 #   espeak-ng PRs 2729 to 2733 (Swedish abbreviations, decimal komma, t.ex./bl.a., the
-#   abbreviation pause, 14.30 as a time). Version 1.8.0+katalyst.N says which build is installed.
+#   abbreviation pause, 14.30 as a time). katalyst.2 (2026-12-05) adds trim_start (branch trim-start: cut the
+#   breath before each sentence). Version 1.8.0+katalyst.N says which build is installed.
 # When upstream has merged all of it, go back to stock Piper: uv pip install --python PY piper-tts
 # A voice that replaces espeak-ng-data/sv_dict (piper-voice-jenny install.sh) must be installed
 # again after this, since the wheel brings its own espeak-ng-data.
