@@ -24,6 +24,9 @@ _ESPEAK_PHONEMIZER: Optional[EspeakPhonemizer] = None
 _ESPEAK_PHONEMIZER_LOCK = threading.Lock()
 
 _DEFAULT_SYNTHESIS_CONFIG = SynthesisConfig()
+
+# trim_start keeps this much audio before the first sound of a sentence (seconds)
+TRIM_START_KEEP = 0.04
 _MAX_WAV_VALUE = 32767.0
 _PHONEME_BLOCK_PATTERN = re.compile(r"(\[\[.*?\]\])")
 
@@ -119,6 +122,9 @@ class PiperVoice:
     tashkeel_diacritizier: Optional[TashkeelDiacritizer] = None
     taskeen_threshold: Optional[float] = 0.8
 
+    # trim_start without alignments warns once
+    _warned_no_trim: bool = False
+
     @staticmethod
     def load(
         model_path: Union[str, Path],
@@ -167,7 +173,9 @@ class PiperVoice:
         # without writing a patched model to disk, load and patch the model in
         # memory and hand the serialized bytes to onnxruntime.
         model_or_path: Union[str, bytes] = str(model_path)
-        if include_alignments:
+        # trim_start needs the per-phoneme sample counts too
+        trim_start = bool(config_dict.get("inference", {}).get("trim_start", False))
+        if include_alignments or trim_start:
             try:
                 import onnx
 
@@ -355,9 +363,16 @@ class PiperVoice:
 
             phoneme_ids = self.phonemes_to_ids(phonemes)
 
+            trim_start = (
+                syn_config.trim_start
+                if syn_config.trim_start is not None
+                else self.config.trim_start
+            )
             phoneme_id_samples: Optional[np.ndarray] = None
             audio_result = self.phoneme_ids_to_audio(
-                phoneme_ids, syn_config, include_alignments=include_alignments
+                phoneme_ids,
+                syn_config,
+                include_alignments=include_alignments or trim_start,
             )
             if isinstance(audio_result, tuple):
                 # Audio + alignments
@@ -365,6 +380,22 @@ class PiperVoice:
             else:
                 # Audio only
                 audio = audio_result
+
+            if trim_start:
+                if phoneme_id_samples is None:
+                    if not self._warned_no_trim:
+                        _LOGGER.warning(
+                            "trim_start needs phoneme alignments: install the onnx "
+                            "package (pip install piper-tts[alignment]) or use a model "
+                            "patched with piper.patch_voice_with_alignment"
+                        )
+                        self._warned_no_trim = True
+                else:
+                    audio, phoneme_id_samples = self._trim_start(
+                        audio, phoneme_ids, phoneme_id_samples
+                    )
+                if not include_alignments:
+                    phoneme_id_samples = None
 
             if syn_config.normalize_audio:
                 max_val = np.max(np.abs(audio))
@@ -483,6 +514,36 @@ class PiperVoice:
             return alignments
 
         return None
+
+    def _trim_start(
+        self,
+        audio: np.ndarray,
+        phoneme_ids: Sequence[int],
+        phoneme_id_samples: np.ndarray,
+    ) -> Tuple[np.ndarray, np.ndarray]:
+        """Cut the audio made for the ids before the first phoneme (BOS and the
+        pad ids after it), keeping TRIM_START_KEEP seconds before the first sound.
+        The cut is taken off those ids' sample counts, so alignments stay right."""
+        lead_ids = set(self.config.phoneme_id_map.get(BOS, [])) | set(
+            self.config.phoneme_id_map.get(PAD, [])
+        )
+        n_lead = 0
+        while n_lead < len(phoneme_ids) and phoneme_ids[n_lead] in lead_ids:
+            n_lead += 1
+
+        samples = np.array(phoneme_id_samples, copy=True)
+        lead = int(samples[:n_lead].sum())
+        cut = max(0, lead - int(TRIM_START_KEEP * self.config.sample_rate))
+        if cut <= 0:
+            return audio, samples
+
+        left = cut
+        for i in range(n_lead):
+            take = min(left, int(samples[i]))
+            samples[i] -= take
+            left -= take
+
+        return audio[cut:], samples
 
     def phoneme_ids_to_audio(
         self,

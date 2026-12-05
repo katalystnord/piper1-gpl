@@ -85,6 +85,12 @@ def main() -> None:
         "--volume", type=float, default=1.0, help="Volume multiplier (default: 1.0)"
     )
     parser.add_argument(
+        "--trim-start",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Cut the audio before the first sound of each sentence (default: the voice config's inference.trim_start)",
+    )
+    parser.add_argument(
         "--no-normalize", action="store_true", help="Don't normalize audio"
     )
     #
@@ -146,12 +152,15 @@ def main() -> None:
 
     # Load voice
     _LOGGER.debug("Loading voice: '%s'", model_path)
-    voice = PiperVoice.load(model_path, use_cuda=args.cuda)
+    voice = PiperVoice.load(
+        model_path, use_cuda=args.cuda, include_alignments=bool(args.trim_start)
+    )
     syn_config = SynthesisConfig(
         speaker_id=args.speaker,
         length_scale=args.length_scale,
         noise_scale=args.noise_scale,
         noise_w_scale=args.noise_w_scale,
+        trim_start=args.trim_start,
         normalize_audio=(not args.no_normalize),
         volume=args.volume,
     )

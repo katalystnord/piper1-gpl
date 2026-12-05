@@ -64,6 +64,11 @@ class PiperConfig:
     default_speaker_id: int = 0
     """Id of the default speaker for multi-speaker voices."""
 
+    trim_start: bool = False
+    """Cut the audio the model makes before the first phoneme of each sentence
+    (inference.trim_start in the voice config). Voices trained on audiobooks
+    learn the reader's breath at sentence starts; this removes it."""
+
     @staticmethod
     def from_dict(config: dict[str, Any]) -> "PiperConfig":
         """Load configuration from a dictionary."""
@@ -92,6 +97,7 @@ class PiperConfig:
             ),
             #
             default_speaker_id=config.get("default_speaker_id", 0),
+            trim_start=bool(inference.get("trim_start", False)),
         )
 
     def to_dict(self) -> dict[str, Any]:
@@ -110,6 +116,7 @@ class PiperConfig:
                 "noise_scale": self.noise_scale,
                 "length_scale": self.length_scale,
                 "noise_w": self.noise_w_scale,
+                **({"trim_start": True} if self.trim_start else {}),
             },
             "phoneme_id_map": self.phoneme_id_map,
             "speaker_id_map": self.speaker_id_map,
@@ -149,3 +156,7 @@ class SynthesisConfig:
 
     volume: float = 1.0
     """Multiplier for audio samples (< 1 is quieter, > 1 is louder)."""
+
+    trim_start: Optional[bool] = None
+    """Cut the audio before the first phoneme of each sentence, keeping
+    TRIM_START_KEEP seconds (None = the voice config's inference.trim_start)."""
