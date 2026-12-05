@@ -18,6 +18,14 @@ cd "$(dirname "$(readlink -f "$0")")/.."
 PY_VERSION=${PY_VERSION:-3.12}
 rm -rf dist _skbuild
 CMAKE_BUILD_PARALLEL_LEVEL=${CMAKE_BUILD_PARALLEL_LEVEL:-6} nice uv build --wheel --python "$PY_VERSION" -o dist
+# CMake copies espeak-ng-data into src/piper/ only after the wheel's files are collected, so the first build of a
+# fresh clone has no data (found 2026-12-05: Piper could not speak). Build again if phontab is missing.
+if ! unzip -l dist/*.whl | grep -q 'espeak-ng-data/phontab'; then
+  echo "wheel has no espeak-ng-data (fresh clone): building again"
+  rm -rf dist _skbuild
+  CMAKE_BUILD_PARALLEL_LEVEL=${CMAKE_BUILD_PARALLEL_LEVEL:-6} nice uv build --wheel --python "$PY_VERSION" -o dist
+fi
+unzip -l dist/*.whl | grep -q 'espeak-ng-data/phontab' || { echo "wheel still has no espeak-ng-data, not installing"; exit 1; }
 ls dist/*.whl
 for py in "$@"; do
   uv pip install --python "$py" --no-deps --reinstall dist/piper_tts-*.whl
