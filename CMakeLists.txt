@@ -23,8 +23,10 @@ else()
 endif()
 
 ExternalProject_Add(espeak_ng_external
-    GIT_REPOSITORY https://github.com/espeak-ng/espeak-ng.git
-    GIT_TAG 724808c  # 2026-Apr-06
+    # Katalyst Nord training build: the same espeak-ng as our speaking Piper (branch katalyst),
+    # 724808c (2026-Apr-06) plus espeak-ng PRs 2729 to 2733 (branch katalyst-piper of katalystnord/espeak-ng)
+    GIT_REPOSITORY https://github.com/katalystnord/espeak-ng.git
+    GIT_TAG 420a28d855dc5b619351f83cdc5b6db17d15cc14
     PREFIX ${ESPEAKNG_BUILD_DIR}
     CMAKE_ARGS
         -DCMAKE_INSTALL_PREFIX=${ESPEAKNG_INSTALL_DIR}
